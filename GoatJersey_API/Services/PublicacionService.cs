@@ -8,8 +8,8 @@ namespace GoatJersey_API.Services;
 
 public interface IPublicacionService
 {
-    Task<List<PublicacionResponseDto>> ExplorarAsync(int idUsuario, PublicacionFiltrosDto filtros);
-    Task<PublicacionResponseDto> ObtenerDetalleAsync(int idPublicacion);
+    Task<List<PublicacionResponseDto>> ExplorarAsync(int idUsuario, bool esAdmin, PublicacionFiltrosDto filtros);
+    Task<PublicacionResponseDto> ObtenerDetalleAsync(int idUsuario, bool esAdmin, int idPublicacion);
     Task<PublicacionResponseDto> PublicarAsync(int idUsuario, PublicacionRequestDto dto);
     Task RetirarAsync(int idUsuario, bool esAdmin, int idPublicacion);
 }
@@ -25,17 +25,17 @@ public class PublicacionService : IPublicacionService
         _jerseyRepository = jerseyRepository;
     }
 
-    public async Task<List<PublicacionResponseDto>> ExplorarAsync(int idUsuario, PublicacionFiltrosDto filtros)
+    public async Task<List<PublicacionResponseDto>> ExplorarAsync(int idUsuario, bool esAdmin, PublicacionFiltrosDto filtros)
     {
         var lista = await _repository.ObtenerActivasDeOtrosAsync(idUsuario, filtros);
-        return lista.Select(ToDto).ToList();
+        return lista.Select(p => ToDto(p, idUsuario, esAdmin)).ToList();
     }
 
-    public async Task<PublicacionResponseDto> ObtenerDetalleAsync(int idPublicacion)
+    public async Task<PublicacionResponseDto> ObtenerDetalleAsync(int idUsuario, bool esAdmin, int idPublicacion)
     {
         var publicacion = await _repository.ObtenerDetalleAsync(idPublicacion)
                           ?? throw new NotFoundException("La publicación no existe.");
-        return ToDto(publicacion);
+        return ToDto(publicacion, idUsuario, esAdmin);
     }
 
     public async Task<PublicacionResponseDto> PublicarAsync(int idUsuario, PublicacionRequestDto dto)
@@ -79,7 +79,8 @@ public class PublicacionService : IPublicacionService
             throw new BusinessRuleException("Este jersey ya tiene una publicación activa.");
         }
 
-        return await ObtenerDetalleAsync(publicacion.IdPublicacion);
+        // Quien publica es el dueño, por eso no es moderación (esAdmin = false).
+        return await ObtenerDetalleAsync(idUsuario, false, publicacion.IdPublicacion);
     }
 
     public async Task RetirarAsync(int idUsuario, bool esAdmin, int idPublicacion)
@@ -87,7 +88,7 @@ public class PublicacionService : IPublicacionService
         var publicacion = await _repository.ObtenerPorIdAsync(idPublicacion)
                           ?? throw new NotFoundException("La publicación no existe.");
 
-        // Puede retirarla su dueño o un Admin (moderación).
+        // Puede retirarla su dueño o un Admin (moderación). El rol se toma del token, nunca del cuerpo.
         if (publicacion.Jersey!.IdUsuario != idUsuario && !esAdmin)
             throw new ForbiddenException("No tienes permiso para retirar esta publicación.");
 
@@ -99,7 +100,8 @@ public class PublicacionService : IPublicacionService
         await _repository.GuardarCambiosAsync();
     }
 
-    private static PublicacionResponseDto ToDto(Publicacion p) => new()
+    // PuedeRetirar: la app lo usa para mostrar (o no) el botón "Retirar" sin tener que leer el rol del token.
+    private static PublicacionResponseDto ToDto(Publicacion p, int idUsuario, bool esAdmin) => new()
     {
         IdPublicacion = p.IdPublicacion,
         Tipo = p.Tipo,
@@ -107,6 +109,7 @@ public class PublicacionService : IPublicacionService
         Descripcion = p.Descripcion,
         Estatus = p.Estatus,
         FechaPublicacion = p.FechaPublicacion,
+        PuedeRetirar = p.Estatus == "Activa" && (esAdmin || p.Jersey!.IdUsuario == idUsuario),
         Jersey = new JerseyResponseDto
         {
             IdJersey = p.Jersey!.IdJersey,

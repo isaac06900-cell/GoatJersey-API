@@ -22,7 +22,7 @@ public class PublicacionesController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> Explorar([FromQuery] PublicacionFiltrosDto filtros)
     {
-        var lista = await _service.ExplorarAsync(User.GetUserId(), filtros);
+        var lista = await _service.ExplorarAsync(User.GetUserId(), User.IsAdmin(), filtros);
         return Ok(lista);
     }
 
@@ -30,7 +30,7 @@ public class PublicacionesController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Detalle(int id)
     {
-        var publicacion = await _service.ObtenerDetalleAsync(id);
+        var publicacion = await _service.ObtenerDetalleAsync(User.GetUserId(), User.IsAdmin(), id);
         return Ok(publicacion);
     }
 
@@ -42,7 +42,7 @@ public class PublicacionesController : ControllerBase
         return Created($"/api/publicaciones/{creada.IdPublicacion}", creada);
     }
 
-    // PATCH /api/publicaciones/{id}/retirar
+    // PATCH /api/publicaciones/{id}/retirar  (el dueño o un Admin)
     [HttpPatch("{id:int}/retirar")]
     public async Task<IActionResult> Retirar(int id)
     {

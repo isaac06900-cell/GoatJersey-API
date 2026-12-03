@@ -47,6 +47,7 @@ public class PublicacionResponseDto
     public string? Descripcion { get; set; }
     public string Estatus { get; set; } = string.Empty;
     public DateTime FechaPublicacion { get; set; }
+    public bool PuedeRetirar { get; set; }
     public JerseyResponseDto Jersey { get; set; } = new();
     public VendedorDto Vendedor { get; set; } = new();
 }
